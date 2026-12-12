@@ -30,7 +30,7 @@ Light control using person/car detection. A security camera feeds frames to an o
 
 Code imports modules as `src.core...`, so run Python from the repository root (or set `PYTHONPATH` accordingly).
 
-Note: the env var `THREASHOLD` is misspelled but used consistently in the Dockerfile, compose file and code. Do not rename it in only one place.
+Note: the env var `THREASHOLD` is misspelled but used consistently in `src/objectdetector/Dockerfile` and `deploy/docker-compose.yml` (passed to the code as `-t`). Do not rename it in only one place.
 
 ## Task workflow
 
