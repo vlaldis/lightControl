@@ -19,9 +19,7 @@ services:
       # - ./video.mp4:/video.mp4
     environment:
       <<: *common_env
-      SOURCE: "rtsp://admin:admin@192.168.1.168:80"
-      # SOURCE: "/video.mp4"
-      #SOURCE: 0
+      SOURCE: "${CAMERA_SOURCE:?CAMERA_SOURCE is not set, copy .example.env to .env}"
       FROZEN_MODEL: "/data/saved_model"
       THREASHOLD: 0.4
       DELAY: 2.5
