@@ -20,8 +20,6 @@ services:
     environment:
       <<: *common_env
       SOURCE: "${CAMERA_SOURCE:?CAMERA_SOURCE is not set, copy .example.env to .env}"
-      # SOURCE: "/video.mp4"
-      #SOURCE: 0
       FROZEN_MODEL: "/data/saved_model"
       THREASHOLD: 0.4
       DELAY: 2.5
