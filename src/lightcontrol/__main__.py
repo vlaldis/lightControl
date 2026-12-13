@@ -100,7 +100,7 @@ def closeSubscription(subscription):
 
 def main():
     timer = Timer(args.period, args.control_pin)
-    redis = RedisClient(args.redis_server)
+    redis = RedisClient(args.redis_server, session=args.session)
     nightTime = NightTime()
     subscription = None
 
