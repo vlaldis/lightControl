@@ -1,7 +1,4 @@
-#tensorflow>=2.3
-numpy==1.19.2
-argparse
+# numpy and OpenCV (cv2) come from the dustynv/jetson-inference base image;
+# do not install them with pip, that would replace the builds shipped with the image.
 redis<4.4
 suntime
-ffmpeg-python
-opencv-contrib-python

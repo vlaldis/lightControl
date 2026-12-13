@@ -1,39 +1,39 @@
-#FROM nvcr.io/nvidia/l4t-tensorflow:r32.5.0-tf2.3-py3
-FROM nvcr.io/nvidia/l4t-tensorflow:r32.6.1-tf2.5-py3
+# jetson-inference (detectNet, videoSource, TensorRT) for JetPack 4.6 / L4T r32.6.1.
+# The image also provides numpy and OpenCV (cv2) for Python 3.6.
+FROM dustynv/jetson-inference:r32.6.1
 
 ENV SOURCE=0
 ENV DELAY=1.0
 ENV REDIS_SERVER=redis:6379
 ENV SESSION=default
-ENV FROZEN_MODEL="/data/frozen_inference_graph.pb"
 ENV THREASHOLD=0.5
 ENV PYTHONPATH="/data:/usr/lib/python3.6/dist-packages/"
 
-RUN apt-get update -y && \
-    apt-get install -y --no-install-recommends \
-    python3-pip \
-    libv4l-dev \
-    libv4l-0 \
-    v4l-utils \
-    libavcodec-dev \
-    libavformat-dev \
-    libswscale-dev \
-    libxvidcore-dev \
-    libx264-dev \
-    libx265-dev \
-    nano \
-    phonon-backend-gstreamer \
-    libgstreamer1.0-dev \
-    libgstreamer-plugins-base1.0-dev
+# The base image contains no models. Bake SSD-Mobilenet-v2 (COCO, UFF) into the directory
+# where detectNet looks for it (/usr/local/bin/networks links to /jetson-inference/data/networks).
+# The TensorRT engine is built from it on the first start and cached in the same directory,
+# which docker-compose keeps in a named volume.
+ARG MODEL_URL=https://github.com/dusty-nv/jetson-inference/releases/download/model-mirror-190618/SSD-Mobilenet-v2.tar.gz
+ARG MODEL_SHA256=7e61c5e52eda86537fb0d89fff4c2bd0c0ff997d084ad4cf0b23d46f58a3fc6a
+RUN mkdir -p /jetson-inference/data/networks && \
+    cd /jetson-inference/data/networks && \
+    wget --quiet "${MODEL_URL}" -O SSD-Mobilenet-v2.tar.gz && \
+    echo "${MODEL_SHA256}  SSD-Mobilenet-v2.tar.gz" | sha256sum -c - && \
+    tar -xzf SSD-Mobilenet-v2.tar.gz && \
+    rm SSD-Mobilenet-v2.tar.gz
 
 RUN python3 -m pip install --upgrade pip
 
 RUN mkdir -p /data/src && \
     touch /data/src/__init__.py
 
+ADD ./objectdetector/requirements.txt /data/src/objectdetector/requirements.txt
+RUN python3 -m pip install -r /data/src/objectdetector/requirements.txt
+
 ADD ./objectdetector /data/src/objectdetector
 ADD ./core /data/src/core
 
-RUN python3 -m pip install -r /data/src/objectdetector/requirements.txt
+# Relative model paths ("networks/...") also resolve from here.
+WORKDIR /jetson-inference/data
 
-ENTRYPOINT python3 /data/src/objectdetector/__main__.py -i ${SOURCE} -m ${FROZEN_MODEL} -t ${THREASHOLD} -r ${REDIS_SERVER} -s ${SESSION} -d --delay ${DELAY} 
+ENTRYPOINT python3 /data/src/objectdetector/__main__.py -i "${SOURCE}" -t ${THREASHOLD} -r ${REDIS_SERVER} -s ${SESSION} -d --delay ${DELAY}
