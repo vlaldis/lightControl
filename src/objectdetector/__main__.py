@@ -134,6 +134,7 @@ def main():
             storeFrameInRedis(redis, frame, frameId)
             detections = extractDetections(savedModel, frame)
             redis.addDetections(frameId, detections)
+            redis.publishDetections(frameId, detections)
 
             frameId = frameId + 1
             time.sleep(args.delay)
