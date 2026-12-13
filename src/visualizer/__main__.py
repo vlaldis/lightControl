@@ -23,6 +23,10 @@ print(args)
 font = cv2.FONT_HERSHEY_SIMPLEX
 green = (0, 125, 0)
 red = (0, 0, 125)
+MIN_AREA_FRACTION = 0.004  # boxes below 0.4% of the image are marked as too small
+
+# Last rendered detection, so an unchanged detection is not redrawn and re-logged on every loop.
+lastDetection = {"id": None, "frame": None}
 
 
 def debug(text):
@@ -33,8 +37,8 @@ def debug(text):
 def next_frame(redis):
     frameId = redis.getLastFrameId()
     if frameId is None:
-        return None        
-    
+        return None
+
     frameBytes = redis.getFrame(frameId)
     if frameBytes is None:
         return None
@@ -46,9 +50,17 @@ def next_frame(redis):
 
 
 def calculateArea(box):
-    dX = abs(box[0] - box[2])
-    dY = abs(box[1] - box[3])
-    return dX*dY
+    boxHeight = abs(box[2] - box[0])
+    boxWidth = abs(box[3] - box[1])
+    return boxHeight*boxWidth
+
+
+def drawLabel(frame, text, box, color):
+    """Draw text inside the top-left corner of the box, so it neither crosses the box edge nor leaves the image."""
+    (_, textHeight), _ = cv2.getTextSize(text, font, 0.8, 2)
+    y = min(box[0] + textHeight + 8, frame.shape[0] - 1)
+    return cv2.putText(frame, text, (box[1] + 5, y), font, 0.8, color, 2, cv2.LINE_AA)
+
 
 def visualize(frame, detections):
     frame = cv2.imdecode(frame, flags=1)
@@ -59,17 +71,18 @@ def visualize(frame, detections):
         data = detections[detection]
         box = data['box'] * np.array([height, width, height, width])
         box = box.astype(int)
-        text = "{} {:.0f}% {}".format(data['class'], data['score']*100, box)
-        print(text)
+        text = "{} {:.0f}%".format(data['class'], data['score']*100)
+        print("{} {}".format(text, box))
         boxArea = calculateArea(box)
         imageArea = height*width
         color = green
-        if boxArea < imageArea*0.004:
-            print("Object is too small. Box area {} vs image area {}. Percentage is {:.4f}".format(boxArea, imageArea, boxArea/imageArea))
+        if boxArea < imageArea*MIN_AREA_FRACTION:
+            print("Object is too small. Box area {} vs image area {}. Percentage is {:.4f}".format(
+                boxArea, imageArea, boxArea/imageArea))
             color = red
         frame = cv2.rectangle(frame, (box[1], box[0]), (box[3], box[2]), color, 3)
-        frame = cv2.putText(frame, text, (box[1], box[0]+5), font, 0.8, color, 2, cv2.LINE_AA) 
-   
+        frame = drawLabel(frame, text, box, color)
+
     return frame
 
 
@@ -78,22 +91,27 @@ def next_detection(redis):
 
     if detectionId is None:
         return None
-    
+
+    if detectionId == lastDetection["id"]:
+        return lastDetection["frame"]
+
     frame, detections = redis.getDetections(detectionId)
-    
+
     if frame is None or detections is None:
         return None
 
     debug("Got new detection. Detection id: {}".format(detectionId))
-    return visualize(frame, detections)
+    lastDetection["id"] = detectionId
+    lastDetection["frame"] = visualize(frame, detections)
+    return lastDetection["frame"]
 
 
 def main():
     redis = RedisClient(args.redis_server)
     debug("Successfully connected to Redis.")
 
-    cv2.namedWindow('object detection', cv2.WINDOW_NORMAL)
     try:
+        cv2.namedWindow('object detection', cv2.WINDOW_NORMAL)
         while True:
             frame = next_frame(redis) if args.raw else next_detection(redis)
 
@@ -101,7 +119,7 @@ def main():
                 debug("New image is not available.")
                 time.sleep(5)
                 continue
-            
+
             cv2.imshow('object detection', frame)
             if cv2.waitKey(1) & 0xFF == ord('q'):
                 cv2.destroyAllWindows()
