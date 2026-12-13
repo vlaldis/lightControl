@@ -7,6 +7,7 @@ import argparse
 from redis.exceptions import ConnectionError as RedisConnectionError
 from redis.exceptions import TimeoutError as RedisTimeoutError
 
+from src.lightcontrol.rules import DEFAULT_MIN_AREA, relevantObjects
 from src.core.redisclient import RedisClient
 from src.core.nighttime import NightTime
 
@@ -24,6 +25,9 @@ parser.add_argument('-d', '--debug', action='store_true', help="Write debug mess
 parser.add_argument('-p', '--period', type=int, default=5, help="For how long should be the lights on.")
 parser.add_argument('--max-age', type=float, default=5.0,
                     help="Ignore detections older than this many seconds. Default 5.0.")
+parser.add_argument('--min-area', type=float, default=DEFAULT_MIN_AREA,
+                    help="Ignore objects whose box covers less than this fraction of the image. "
+                    "Default {} ({:g} %%).".format(DEFAULT_MIN_AREA, DEFAULT_MIN_AREA * 100))
 parser.add_argument('-c', '--control-pin', metavar='N', type=int, default=NA_GPIO,
                     help='Pin for light control. Value specifies output GPIO. \
                         If set to High, lights are on. Default {0} (do not use).'.format(NA_GPIO))
@@ -41,7 +45,11 @@ if args.control_pin > NA_GPIO:
 
 # objects of interes
 OOI = ['person', 'car', 'bicycle']
-hasRelevantObject = lambda detections: detections is not None and 0 < len([v for _, v in detections.items() if v['class'] in OOI])
+
+
+def hasRelevantObject(detections):
+    return len(relevantObjects(detections, OOI, args.min_area, log=debug)) > 0
+
 
 def debug(text):
     if args.debug:
