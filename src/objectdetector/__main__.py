@@ -71,7 +71,7 @@ def connectStream(args):
 
 
 def connectRedis(args):
-    redis = RedisClient(args.redis_server)
+    redis = RedisClient(args.redis_server, session=args.session)
     debug("Successfully connected to Redis.")
     return redis
 
