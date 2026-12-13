@@ -21,7 +21,8 @@ print("Arguments:")
 print(args)
 
 font = cv2.FONT_HERSHEY_SIMPLEX
-red = (125, 0, 0)
+green = (0, 125, 0)
+red = (0, 0, 125)
 
 
 def debug(text):
@@ -44,6 +45,11 @@ def next_frame(redis):
     return frame
 
 
+def calculateArea(box):
+    dX = abs(box[0] - box[2])
+    dY = abs(box[1] - box[3])
+    return dX*dY
+
 def visualize(frame, detections):
     frame = cv2.imdecode(frame, flags=1)
     height = frame.shape[0]
@@ -51,11 +57,18 @@ def visualize(frame, detections):
 
     for detection in detections:
         data = detections[detection]
-        text = "{} {:.0f}%".format(data['class'], data['score']*100)
         box = data['box'] * np.array([height, width, height, width])
         box = box.astype(int)
-        frame = cv2.rectangle(frame, (box[1], box[0]), (box[3], box[2]), red, 3)
-        frame = cv2.putText(frame, text, (box[1], box[0]-5), font, 0.8, red, 2, cv2.LINE_AA) 
+        text = "{} {:.0f}% {}".format(data['class'], data['score']*100, box)
+        print(text)
+        boxArea = calculateArea(box)
+        imageArea = height*width
+        color = green
+        if boxArea < imageArea*0.004:
+            print("Object is too small. Box area {} vs image area {}. Percentage is {:.4f}".format(boxArea, imageArea, boxArea/imageArea))
+            color = red
+        frame = cv2.rectangle(frame, (box[1], box[0]), (box[3], box[2]), color, 3)
+        frame = cv2.putText(frame, text, (box[1], box[0]+5), font, 0.8, color, 2, cv2.LINE_AA) 
    
     return frame
 
@@ -79,6 +92,7 @@ def main():
     redis = RedisClient(args.redis_server)
     debug("Successfully connected to Redis.")
 
+    cv2.namedWindow('object detection', cv2.WINDOW_NORMAL)
     try:
         while True:
             frame = next_frame(redis) if args.raw else next_detection(redis)
