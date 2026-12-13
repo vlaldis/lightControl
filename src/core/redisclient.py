@@ -9,8 +9,8 @@ from redis import Redis
 # connection (no FIN/RST) is detected instead of a subscriber waiting forever.
 HEALTH_CHECK_INTERVAL = 30
 
+
 class RedisClient:
-    formatKey = lambda self, frameKey: '{}:{}'.format(self.session, frameKey)
     FRAME = "image"
     DETECTIONS = "detections"
     DETECTIONS_CHANNEL = "detections"
@@ -21,16 +21,19 @@ class RedisClient:
             self.redis = Redis(host=server, port=port, health_check_interval=HEALTH_CHECK_INTERVAL)
         else:
             self.redis = Redis(host=serverUrl, health_check_interval=HEALTH_CHECK_INTERVAL)
-        
+
         self.ttl = ttl
         self.session = session
         self.lastFrameKey = '{}:lastframeid'.format(session)
         self.lastDetectionKey = '{}:lastdetectionid'.format(session)
         self.detectionsChannel = self.formatKey(self.DETECTIONS_CHANNEL)
-         
+
+    def formatKey(self, frameKey):
+        return '{}:{}'.format(self.session, frameKey)
+
     def addFrame(self, frameId, frame):
         self.addData(frameId, frame, self.FRAME, self.lastFrameKey)
-        
+
     def addDetections(self, frameId, detections):
         jsonDetections = json.dumps(detections)
         self.addData(frameId, jsonDetections, self.DETECTIONS, self.lastDetectionKey)
@@ -52,7 +55,7 @@ class RedisClient:
         key = self.formatKey(frameId)
         data = self.redis.hget(key, hKeyName)
         return data
-    
+
     def getLastFrameId(self):
         return self.getLast(self.lastFrameKey)
 
