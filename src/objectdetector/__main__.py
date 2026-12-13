@@ -1,149 +1,243 @@
+import argparse
 import time
 from datetime import datetime
-from os import path
 
-import numpy as np
-import cv2
-import argparse
- 
-import tensorflow as tf
-
-from src.core.labels import category_index
-from src.core.redisclient import RedisClient
-from src.core.videostream import VideoStream
 from src.core.nighttime import NightTime
+from src.core.redisclient import RedisClient
+from src.objectdetector.detections import (TimingStats, formatTimings,
+                                           sourceUri, toDetectionDict)
 
 hour = 3600  # seconds
 
-parser = argparse.ArgumentParser(description="Analyze frames and estimate object type using tensorflow.")
-parser.add_argument('-i', '--input', metavar='http://my.video.source.com/', type=str, default='0',
-                    help="Source can be id of connected web camera or stream URL. Default '0' (internal web camera id).")
-parser.add_argument('--delay', metavar='N.N', type=float, default=1.0,
-                    help="Delay between two images. No need to have all captured frames. Sample: value=2.0 will add image each 2 seconds."
-                    " Default 1.0 .")
-parser.add_argument('-r', '--redis-server', metavar='server:port', type=str, default='redis:6379',
-                    help="URL to redis server. Default 'redis:6379'.")
-parser.add_argument('-s', '--session', metavar='session-name', type=str, default='default',
-                    help="Session identification. Frames will be stored in redis under 'session-name:key'."
-                    "Default 'default'.")
-parser.add_argument('-d', '--debug', action='store_true', help="Write debug messages to console.")
-parser.add_argument("-m", "--saved-model", type=str, default="/data/saved_model", help="Pre-trained model to load.")
-parser.add_argument("-t", "--threshold", type=float, default=0.5, help="Minimum detection threshold to use")
-parser.add_argument("-f", "--run-at-day", action='store_true', help="Run during day, not only at night")
+# Built-in jetson-inference model: SSD-Mobilenet-v2 trained on COCO (TensorRT, FP16 on the Nano).
+NETWORK = "ssd-mobilenet-v2"
+# How long one Capture() waits for a new frame.
+CAPTURE_TIMEOUT_MS = 1000
+# Consecutive failed captures after which the video source is closed and opened again.
+MAX_FAILED_CAPTURES = 10
+# Pause after the video source could not be opened.
+RECONNECT_DELAY = 5  # seconds
+# Number of frames over which average timings are logged.
+TIMING_WINDOW = 100
 
 
-args = parser.parse_args()
-print("Arguments:")
-print(args, flush=True)
+def parseArgs(argv=None):
+    parser = argparse.ArgumentParser(
+        description="Detect objects in a video stream with jetson-inference detectNet ({}).".format(NETWORK))
+    parser.add_argument('-i', '--input', metavar='rtsp://my.video.source/', type=str, default='0',
+                        help="Video source: RTSP URL, video file path or camera index (0 means /dev/video0)."
+                        " Default '0'.")
+    parser.add_argument('--delay', metavar='N.N', type=float, default=1.0,
+                        help="Delay in seconds between two processed frames. Frames arriving in between are skipped."
+                        " Default 1.0 .")
+    parser.add_argument('-r', '--redis-server', metavar='server:port', type=str, default='redis:6379',
+                        help="URL to redis server. Default 'redis:6379'.")
+    parser.add_argument('-s', '--session', metavar='session-name', type=str, default='default',
+                        help="Session identification. Frames will be stored in redis under 'session-name:key'."
+                        "Default 'default'.")
+    parser.add_argument('-d', '--debug', action='store_true', help="Write debug messages to console.")
+    parser.add_argument("-t", "--threshold", type=float, default=0.5, help="Minimum detection threshold to use")
+    parser.add_argument("-f", "--run-at-day", action='store_true', help="Run during day, not only at night")
+    return parser.parse_args(argv)
+
+
+DEBUG = False
 
 
 def debug(text):
-    if args.debug:
+    if DEBUG:
         print("{}: {}".format(datetime.utcnow(), text), flush=True)
 
 
-def file_not_found(file):
-    print("Can not find file '{}'.".format(file))
+def importJetson():
+    """Return the (inference, utils) modules of jetson-inference.
 
-
-def toDetectionDict(rawDetections):
-    num_detections = int(rawDetections.pop('num_detections'))
-    detections = {key: value[0, :num_detections].numpy()
-                for key, value in rawDetections.items()}
-    
-    detections['detection_classes'] = detections['detection_classes'].astype(np.int64)
-    scores = np.squeeze(detections["detection_scores"])
-    boxes = np.squeeze(detections["detection_boxes"])[scores>args.threshold].tolist()
-    classes = np.squeeze(detections["detection_classes"])[scores>args.threshold]
-    scores = scores[scores>args.threshold].tolist()
-    categories = [category_index[idx]['name'] for idx in classes]
-    
-    debug("Detected {} objects in image: {}".format(len(scores), categories))
-
-    detectionsDict = {i: {"class":categories[i], "score":scores[i], "box":boxes[i]} for i in range(0, len(scores))}
-    return detectionsDict
-
-
-def connectStream(args):
-    input = int(args.input) if args.input.isnumeric() else args.input
-    stream = VideoStream(input)
-    return stream
-
-
-def connectRedis(args):
-    redis = RedisClient(args.redis_server)
-    debug("Successfully connected to Redis.")
-    return redis
-
-
-def getLastFrameId(redis):
-    lastid = redis.getLastFrameId()
-    return int(lastid) if lastid else 0
-
-
-def loadModel(args):
-    return tf.saved_model.load(args.saved_model)
-
-
-def storeFrameInRedis(redis, frame, frameId):
-    frameBytes = cv2.imencode(".jpg", frame)[1].tostring()
-    redis.addFrame(frameId, frameBytes)
-    debug("New frame added to Redis. Frame id: {:d}".format(frameId))
-
-
-def extractDetections(saved_model, frame):
-    # OpenCV delivers BGR, the model was trained on RGB.
-    rgbFrame = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
-    input_tensor = tf.convert_to_tensor(rgbFrame)
-    input_tensor = input_tensor[tf.newaxis, ...]
-    detections = saved_model(input_tensor)
-    return toDetectionDict(detections)
-
-
-def wait_routine(nightTime, stream):
-    if args.run_at_day:
-        return
-        
-    stream.release()
-    secondsToNightTime = nightTime.secondsTillNight()
-    delay = min(secondsToNightTime, hour)
-    debug("It's a day! Taking nap for {} seconds.".format(delay))
-    time.sleep(delay)
-    stream = connectStream(args)
-
-
-def main():
-    nightTime = NightTime()
-    stream = connectStream(args)
-    savedModel = loadModel(args)
-    redis = connectRedis(args)
-    frameId = getLastFrameId(redis)
-    
+    JetPack 4.6 (L4T r32.6.1) ships them as jetson.inference / jetson.utils;
+    newer releases also provide jetson_inference / jetson_utils.
+    """
     try:
+        import jetson_inference as inference
+        import jetson_utils as utils
+    except ImportError:
+        import jetson.inference as inference
+        import jetson.utils as utils
+    return inference, utils
+
+
+class Camera:
+    """jetson-utils videoSource (hardware decoding) that reconnects when the stream fails."""
+
+    def __init__(self, utils, uri, sleep=time.sleep):
+        self.utils = utils
+        self.uri = uri
+        self.sleep = sleep
+        self.source = None
+        self.failures = 0
+
+    def open(self):
+        # argv[0] is the program name; jetson-utils parses options from argv[1:].
+        self.source = self.utils.videoSource(self.uri, argv=["objectdetector"])
+        self.failures = 0
+        print("Opened video source.", flush=True)
+
+    def close(self):
+        if self.source is None:
+            return
+        try:
+            self.source.Close()
+        except Exception as e:
+            print("Error while closing video source: {}".format(e), flush=True)
+        self.source = None
+
+    def capture(self):
+        """Return the latest frame as an RGB cudaImage, or None if there is none (yet)."""
+        if self.source is None:
+            try:
+                self.open()
+            except Exception as e:
+                print("Can not open video source: {}. Retrying in {} s.".format(e, RECONNECT_DELAY), flush=True)
+                self.sleep(RECONNECT_DELAY)
+                return None
+
+        try:
+            # r32.6.1 raises on timeout, newer releases return None.
+            image = self.source.Capture(format="rgb8", timeout=CAPTURE_TIMEOUT_MS)
+        except Exception as e:
+            debug("Capture failed: {}".format(e))
+            image = None
+
+        if image is not None:
+            self.failures = 0
+            return image
+
+        self.failures += 1
+        if self.failures >= MAX_FAILED_CAPTURES or not self.isStreaming():
+            print("Video stream is closed or stalled. Reconnecting ...", flush=True)
+            self.close()
+        return None
+
+    def isStreaming(self):
+        try:
+            return bool(self.source.IsStreaming())
+        except Exception:
+            return False
+
+
+class Detector:
+    """detectNet wrapper returning detections in the Redis format."""
+
+    def __init__(self, inference, utils, threshold, network=NETWORK):
+        self.utils = utils
+        self.threshold = threshold
+        # The first run builds the TensorRT engine (minutes) and caches it next to the model.
+        self.net = inference.detectNet(network, threshold=threshold)
+
+    def detect(self, image):
+        rawDetections = self.net.Detect(image, overlay="none")
+        return toDetectionDict(rawDetections, image.width, image.height, self.net.GetClassDesc, self.threshold)
+
+    def toJpeg(self, image):
+        """Encode an RGB cudaImage as JPEG bytes (BGR channel order, as cv2 and the visualizer expect)."""
+        import cv2
+
+        self.utils.cudaDeviceSynchronize()
+        rgb = self.utils.cudaToNumpy(image)
+        bgr = cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR)
+        ok, jpeg = cv2.imencode(".jpg", bgr)
+        if not ok:
+            raise RuntimeError("JPEG encoding failed")
+        return jpeg.tobytes()
+
+
+def getNextFrameId(redis):
+    lastId = redis.getLastFrameId()
+    return lastId + 1 if lastId is not None else 0
+
+
+def elapsedMs(start, end):
+    return (end - start) * 1000.0
+
+
+class ObjectDetector:
+    def __init__(self, args, camera, detector, redis, nightTime, sleep=time.sleep, clock=time.time):
+        self.args = args
+        self.camera = camera
+        self.detector = detector
+        self.redis = redis
+        self.nightTime = nightTime
+        self.sleep = sleep
+        self.clock = clock
+        self.frameId = getNextFrameId(redis)
+        self.stats = TimingStats(TIMING_WINDOW)
+
+    def run(self):
         while True:
-            if not args.run_at_day and not nightTime.isNight():
-                wait_routine(nightTime, stream)
-                continue
+            self.step()
 
-            frameTime = time.time()
-            frame = stream.read()
-            if frame is None:
-                debug("Got empty image")
-                time.sleep(args.delay)
-                continue
-            
-            storeFrameInRedis(redis, frame, frameId)
-            detections = extractDetections(savedModel, frame)
-            redis.addDetections(frameId, detections)
-            redis.publishDetections(frameId, detections, timestamp=frameTime)
+    def step(self):
+        if not self.args.run_at_day and not self.nightTime.isNight():
+            self.waitForNight()
+            return
+        self.processFrame()
+        self.sleep(self.args.delay)
 
-            frameId = frameId + 1
-            time.sleep(args.delay)
+    def waitForNight(self):
+        # Release the camera while sleeping; capture() opens it again at night.
+        self.camera.close()
+        delay = max(0, min(self.nightTime.secondsTillNight(), hour))
+        debug("It's a day! Taking nap for {} seconds.".format(delay))
+        self.sleep(delay)
+
+    def processFrame(self):
+        start = self.clock()
+        image = self.camera.capture()
+        captured = self.clock()
+        if image is None:
+            debug("Got no image")
+            return False
+
+        detections = self.detector.detect(image)
+        inferred = self.clock()
+
+        self.redis.addFrame(self.frameId, self.detector.toJpeg(image))
+        self.redis.addDetections(self.frameId, detections)
+        self.redis.publishDetections(self.frameId, detections, timestamp=captured)
+        stored = self.clock()
+
+        timings = {
+            "capture": elapsedMs(start, captured),
+            "inference": elapsedMs(captured, inferred),
+            "store": elapsedMs(inferred, stored),
+        }
+        debug("Frame {:d}: {} objects {}; {}".format(
+            self.frameId, len(detections), [d["class"] for d in detections.values()], formatTimings(timings)))
+        averages = self.stats.add(timings)
+        if averages is not None:
+            print("Average over {} frames: {}".format(TIMING_WINDOW, formatTimings(averages)), flush=True)
+
+        self.frameId += 1
+        return True
+
+
+def main(argv=None):
+    global DEBUG
+    args = parseArgs(argv)
+    DEBUG = args.debug
+    print("Arguments:")
+    print(args, flush=True)
+
+    inference, utils = importJetson()
+    camera = Camera(utils, sourceUri(args.input))
+    try:
+        detector = Detector(inference, utils, args.threshold)
+        redis = RedisClient(args.redis_server)
+        debug("Successfully connected to Redis.")
+        ObjectDetector(args, camera, detector, redis, NightTime()).run()
     except Exception as e:
-        print(str(e))
+        print(str(e), flush=True)
     finally:
         debug("Exiting...")
-        stream.release()
+        camera.close()
 
 
 if __name__ == '__main__':
