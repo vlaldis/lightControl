@@ -5,6 +5,10 @@ import numpy as np
 
 from redis import Redis
 
+# Seconds of idle time after which the connection is pinged, so a silently dropped
+# connection (no FIN/RST) is detected instead of a subscriber waiting forever.
+HEALTH_CHECK_INTERVAL = 30
+
 class RedisClient:
     formatKey = lambda self, frameKey: '{}:{}'.format(self.session, frameKey)
     FRAME = "image"
@@ -14,9 +18,9 @@ class RedisClient:
     def __init__(self, serverUrl, session='default', ttl=600):
         if ':' in serverUrl:
             server, port = serverUrl.split(':')
-            self.redis = Redis(host=server, port=port)
+            self.redis = Redis(host=server, port=port, health_check_interval=HEALTH_CHECK_INTERVAL)
         else:
-            self.redis = Redis(host=serverUrl)
+            self.redis = Redis(host=serverUrl, health_check_interval=HEALTH_CHECK_INTERVAL)
         
         self.ttl = ttl
         self.session = session
@@ -80,12 +84,15 @@ def parseDetectionMessage(data, maxAge=None, now=None):
         message = json.loads(data)
         detections = message["detections"]
         timestamp = float(message["timestamp"])
-    except (ValueError, KeyError, TypeError):
+    except (ValueError, KeyError, TypeError) as e:
+        print("Ignoring malformed detection message: {!r}".format(e))
         return None
 
     if maxAge is not None:
         now = time.time() if now is None else now
-        if now - timestamp > maxAge:
+        age = now - timestamp
+        if age > maxAge:
+            print("Ignoring stale detection: {:.1f} s old, max age {} s.".format(age, maxAge))
             return None
 
     return detections

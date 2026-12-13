@@ -125,6 +125,7 @@ def main():
                 wait_routine(nightTime, stream)
                 continue
 
+            frameTime = time.time()
             frame = stream.read()
             if frame is None:
                 debug("Got empty image")
@@ -134,7 +135,7 @@ def main():
             storeFrameInRedis(redis, frame, frameId)
             detections = extractDetections(savedModel, frame)
             redis.addDetections(frameId, detections)
-            redis.publishDetections(frameId, detections)
+            redis.publishDetections(frameId, detections, timestamp=frameTime)
 
             frameId = frameId + 1
             time.sleep(args.delay)

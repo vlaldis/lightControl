@@ -90,3 +90,14 @@ def test_next_drops_stale_message():
 
     with mock.patch("src.core.redisclient.time.time", return_value=200.0):
         assert DetectionSubscription(pubsub).next(maxAge=5) is None
+
+
+def test_next_ignores_non_message_types():
+    pubsub = mock.MagicMock()
+    pubsub.get_message.return_value = {"type": "subscribe", "data": 1}
+
+    assert DetectionSubscription(pubsub).next() is None
+
+
+def test_client_enables_connection_health_check():
+    assert RedisClient("redis:6379").redis.connection_pool.connection_kwargs["health_check_interval"] == 30
