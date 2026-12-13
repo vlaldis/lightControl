@@ -18,7 +18,8 @@ def test_box_area_ignores_coordinate_order():
     assert boxArea([0.6, 0.4, 0.1, 0.2]) == pytest.approx(0.1)
 
 
-def test_default_min_area_matches_visualizer_threshold():
+def test_default_min_area_is_point_four_percent():
+    # Keep in sync with the visualizer's "too small" threshold (not imported: it needs cv2).
     assert DEFAULT_MIN_AREA == 0.004
 
 
