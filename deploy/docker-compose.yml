@@ -14,13 +14,13 @@ services:
     depends_on:
       - redis
     volumes:
-      - ./networks:/networks
-      - ./networks/ssd_mobilenet_v2_320x320_coco17_tpu-8/saved_model:/data/saved_model
+      # Model and TensorRT engine cache. The first start builds the engine (several minutes);
+      # later starts load it from this volume. Docker fills the new volume from the image.
+      - jetson-networks:/jetson-inference/data/networks
       # - ./video.mp4:/video.mp4
     environment:
       <<: *common_env
       SOURCE: "${CAMERA_SOURCE:?CAMERA_SOURCE is not set, copy .example.env to .env}"
-      FROZEN_MODEL: "/data/saved_model"
       THREASHOLD: 0.4
       DELAY: 2.5
       NVIDIA_VISIBLE_DEVICES: "all"
@@ -35,3 +35,6 @@ services:
     container_name: redis
     ports:
       - 6379:6379
+
+volumes:
+  jetson-networks:
