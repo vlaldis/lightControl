@@ -92,8 +92,9 @@ def storeFrameInRedis(redis, frame, frameId):
 
 
 def extractDetections(saved_model, frame):
-    frame_expanded = np.array(frame)                
-    input_tensor = tf.convert_to_tensor(frame_expanded)
+    # OpenCV delivers BGR, the model was trained on RGB.
+    rgbFrame = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+    input_tensor = tf.convert_to_tensor(rgbFrame)
     input_tensor = input_tensor[tf.newaxis, ...]
     detections = saved_model(input_tensor)
     return toDetectionDict(detections)
