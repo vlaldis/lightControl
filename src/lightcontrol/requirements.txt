@@ -1,5 +1,5 @@
 argparse
-redis
+redis<4.4
 suntime
 numpy==1.19.2
 #Jetson.GPIO===2.0.4

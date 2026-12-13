@@ -92,8 +92,9 @@ def storeFrameInRedis(redis, frame, frameId):
 
 
 def extractDetections(saved_model, frame):
-    frame_expanded = np.array(frame)                
-    input_tensor = tf.convert_to_tensor(frame_expanded)
+    # OpenCV delivers BGR, the model was trained on RGB.
+    rgbFrame = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+    input_tensor = tf.convert_to_tensor(rgbFrame)
     input_tensor = input_tensor[tf.newaxis, ...]
     detections = saved_model(input_tensor)
     return toDetectionDict(detections)
@@ -124,6 +125,7 @@ def main():
                 wait_routine(nightTime, stream)
                 continue
 
+            frameTime = time.time()
             frame = stream.read()
             if frame is None:
                 debug("Got empty image")
@@ -133,6 +135,7 @@ def main():
             storeFrameInRedis(redis, frame, frameId)
             detections = extractDetections(savedModel, frame)
             redis.addDetections(frameId, detections)
+            redis.publishDetections(frameId, detections, timestamp=frameTime)
 
             frameId = frameId + 1
             time.sleep(args.delay)
