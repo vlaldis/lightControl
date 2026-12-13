@@ -36,4 +36,4 @@ ADD ./core /data/src/core
 # Relative model paths ("networks/...") also resolve from here.
 WORKDIR /jetson-inference/data
 
-ENTRYPOINT python3 /data/src/objectdetector/__main__.py -i "${SOURCE}" -t ${THREASHOLD} -r ${REDIS_SERVER} -s ${SESSION} -d --delay ${DELAY}
+ENTRYPOINT exec python3 /data/src/objectdetector/__main__.py -i "${SOURCE}" -t ${THREASHOLD} -r ${REDIS_SERVER} -s ${SESSION} -d --delay ${DELAY}

@@ -47,8 +47,9 @@ docker logs -f objectdetector
 
 **First start is slow.** TensorRT builds an engine for the Jetson from the model, which takes several minutes;
 no detections are made meanwhile. The engine is cached in the docker volume `jetson-networks`, so later starts take
-seconds. To force a rebuild (e.g. after a JetPack upgrade), stop the service and remove the volume
-(`docker volume rm deploy_jetson-networks`).
+seconds. A TensorRT/JetPack upgrade rebuilds the engine automatically (the engine file name contains the TensorRT
+version). **After changing the model in the image, remove the volume**, otherwise the old volume content hides the
+new model: stop the service and run `docker volume rm deploy_jetson-networks`.
 
 The log prints average capture, inference and store times (and inference FPS) every 100 frames; with `-d` every frame
 is logged. Set `DELAY` to `0` to measure the maximum throughput.

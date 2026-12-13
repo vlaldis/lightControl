@@ -244,10 +244,12 @@ def test_camera_treats_capture_exception_as_timeout():
 def test_camera_reconnects_when_stream_ended():
     ended = FakeSource([None], streaming=False)
     utils = FakeUtils([ended, FakeSource([FakeImage()])])
-    camera = od.Camera(utils, "/video.mp4", sleep=mock.Mock())
+    sleep = mock.Mock()
+    camera = od.Camera(utils, "/video.mp4", sleep=sleep)
 
     assert camera.capture() is None
     assert ended.closed
+    sleep.assert_called_once_with(od.RECONNECT_DELAY)
     assert camera.source is None
     assert camera.capture() is not None
 
@@ -307,3 +309,15 @@ def test_detector_to_jpeg_converts_rgb_to_bgr():
     decoded = cv2.imdecode(np.frombuffer(jpeg, dtype=np.uint8), cv2.IMREAD_COLOR)
     assert decoded[0, 0, 2] > 200 and decoded[0, 0, 0] < 50  # red lands in the BGR red channel
     utils.cudaDeviceSynchronize.assert_called_once_with()
+
+
+def test_main_exits_non_zero_and_closes_camera_on_error():
+    camera = mock.Mock()
+    with mock.patch.object(od, "importJetson", return_value=(mock.Mock(), mock.Mock())), \
+            mock.patch.object(od, "Camera", return_value=camera), \
+            mock.patch.object(od, "Detector", side_effect=RuntimeError("engine build failed")):
+        with pytest.raises(SystemExit) as exit_info:
+            od.main(["-i", "/video.mp4"])
+
+    assert exit_info.value.code == 1
+    camera.close.assert_called_once_with()
