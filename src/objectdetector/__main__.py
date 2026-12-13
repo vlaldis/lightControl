@@ -1,5 +1,7 @@
 import argparse
+import sys
 import time
+import traceback
 from datetime import datetime
 
 from src.core.nighttime import NightTime
@@ -112,8 +114,9 @@ class Camera:
 
         self.failures += 1
         if self.failures >= MAX_FAILED_CAPTURES or not self.isStreaming():
-            print("Video stream is closed or stalled. Reconnecting ...", flush=True)
+            print("Video stream is closed or stalled. Reconnecting in {} s ...".format(RECONNECT_DELAY), flush=True)
             self.close()
+            self.sleep(RECONNECT_DELAY)
         return None
 
     def isStreaming(self):
@@ -230,11 +233,14 @@ def main(argv=None):
     camera = Camera(utils, sourceUri(args.input))
     try:
         detector = Detector(inference, utils, args.threshold)
-        redis = RedisClient(args.redis_server)
+        redis = RedisClient(args.redis_server, session=args.session)
         debug("Successfully connected to Redis.")
         ObjectDetector(args, camera, detector, redis, NightTime()).run()
-    except Exception as e:
-        print(str(e), flush=True)
+    except Exception:
+        # Full traceback and a non-zero exit code, so failures (e.g. engine build) are visible and docker restarts us.
+        traceback.print_exc()
+        sys.stdout.flush()
+        sys.exit(1)
     finally:
         debug("Exiting...")
         camera.close()
