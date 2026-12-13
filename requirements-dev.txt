@@ -1,0 +1,5 @@
+# Development tools; versions support Python 3.6 (target: Jetson Nano, JetPack 4.6).
+pytest<7
+flake8<6
+numpy==1.19.2
+redis<4.4
