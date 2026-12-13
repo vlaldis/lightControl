@@ -1,6 +1,5 @@
 import time
 from datetime import datetime
-from threading import Thread
 
 import argparse
 
@@ -9,8 +8,8 @@ from redis.exceptions import TimeoutError as RedisTimeoutError
 
 from src.core.redisclient import RedisClient
 from src.core.nighttime import NightTime
+from src.lightcontrol.lights import NA_GPIO, Timer, gpioOutput
 
-NA_GPIO = -1
 hour = 3600 # seconds
 RECONNECT_DELAY = 5  # seconds
 
@@ -32,13 +31,6 @@ args = parser.parse_args()
 print("Arguments:")
 print(args)
 
-if args.control_pin > NA_GPIO:
-    import Jetson.GPIO as GPIO
-
-    GPIO.setmode(GPIO.BOARD)
-    pin = args.control_pin
-    GPIO.setup(pin, GPIO.OUT)
-
 # objects of interes
 OOI = ['person', 'car', 'bicycle']
 hasRelevantObject = lambda detections: detections is not None and 0 < len([v for _, v in detections.items() if v['class'] in OOI])
@@ -53,44 +45,6 @@ def wait_routine(nightTime):
     debug("Hey, it's a day! I'll take a nap for {0} seconds ...".format(delay))
     time.sleep(delay)
 
-class Timer:
-    def __init__(self, defaultPeriodInSeconds, gpio):
-        self.defaultPeriod = defaultPeriodInSeconds
-        self.currentPeriod = self.defaultPeriod
-        self.gpio = gpio
-        self.running = False
-        self.thread = None
-        if self.gpio > NA_GPIO:
-           GPIO.setup(self.gpio, GPIO.OUT)
-
-    def run(self):
-        debug("Lights on!")
-        self.set_output(GPIO.HIGH)
-        while self.running and self.currentPeriod:
-            time.sleep(1)
-            self.currentPeriod -= 1
-        self.set_output(GPIO.LOW)
-        debug("Lights off!")
-
-    def start(self):
-        self.running = True
-        self.currentPeriod = self.defaultPeriod
-
-        if self.thread is None or not self.thread.is_alive():
-            self.thread = Thread(target=self.run, args=())
-            self.thread.daemon = True
-            self.thread.start()
-
-    def stop(self):
-        self.running = False
-        self.currentPeriod = 0
-        if self.thread:
-            self.thread.join()            
-        pass
-
-    def set_output(self, value):
-        if self.gpio > NA_GPIO:
-            GPIO.output(pin, value)
 
 def closeSubscription(subscription):
     if subscription is not None:
@@ -99,7 +53,7 @@ def closeSubscription(subscription):
 
 
 def main():
-    timer = Timer(args.period, args.control_pin)
+    timer = Timer(args.period, gpioOutput(args.control_pin), log=debug)
     redis = RedisClient(args.redis_server)
     nightTime = NightTime()
     subscription = None
