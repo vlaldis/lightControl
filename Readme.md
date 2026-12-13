@@ -29,3 +29,26 @@ optional arguments:
                         Session identification. Frames will be stored in redis under session-name:key. Default 'default'.
   -d, --debug           Write debug messages to console.
 ```
+
+### Object detector
+
+`src/objectdetector` detects objects with NVIDIA [jetson-inference](https://github.com/dusty-nv/jetson-inference)
+`detectNet` (`ssd-mobilenet-v2` on TensorRT, FP16) and decodes the camera stream in hardware. It stores each processed
+frame (JPEG) and its detections in Redis and publishes the detections on `<session>:detections`.
+
+Run it with docker-compose on the Jetson (JetPack 4.6):
+
+```
+cd deploy
+cp .example.env .env      # then set CAMERA_SOURCE
+docker-compose up -d --build
+docker logs -f objectdetector
+```
+
+**First start is slow.** TensorRT builds an engine for the Jetson from the model, which takes several minutes;
+no detections are made meanwhile. The engine is cached in the docker volume `jetson-networks`, so later starts take
+seconds. To force a rebuild (e.g. after a JetPack upgrade), stop the service and remove the volume
+(`docker volume rm deploy_jetson-networks`).
+
+The log prints average capture, inference and store times (and inference FPS) every 100 frames; with `-d` every frame
+is logged. Set `DELAY` to `0` to measure the maximum throughput.
