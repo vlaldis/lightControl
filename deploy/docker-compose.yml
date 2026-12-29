@@ -46,9 +46,10 @@ services:
       # Jetson.GPIO cannot read the board model from /proc/device-tree in a non-privileged container.
       JETSON_MODEL_NAME: "JETSON_NANO"
     # GPIO access without privileged mode: Jetson.GPIO 2.0.x drives pins through sysfs.
+    # 6000d000.gpio is the Jetson Nano GPIO controller; if access fails, mount /sys/devices:/sys/devices instead.
     volumes:
       - /sys/class/gpio:/sys/class/gpio
-      - /sys/devices:/sys/devices
+      - /sys/devices/6000d000.gpio:/sys/devices/6000d000.gpio
     security_opt:
       # Docker's default AppArmor profile denies writes to /sys.
       - apparmor:unconfined

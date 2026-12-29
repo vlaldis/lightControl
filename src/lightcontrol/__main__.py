@@ -56,7 +56,7 @@ def wait_routine(nightTime):
 
 
 def stopOnSigterm(signum, frame):
-    # docker stop sends SIGTERM; exiting this way runs main()'s finally block (lights off, GPIO released).
+    # docker stop sends SIGTERM; exiting this way runs main()'s finally block (lights off, pin left LOW).
     raise SystemExit(0)
 
 

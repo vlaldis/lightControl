@@ -65,8 +65,10 @@ It runs as the `lightcontrol` service in docker-compose. Set the pin in `deploy/
 LIGHT_CONTROL_PIN=<board-pin>   # physical pin number on the 40-pin header (BOARD numbering)
 ```
 
-The container gets GPIO access without privileged mode: Jetson.GPIO 2.0.21 uses sysfs, so `/sys/class/gpio` and
-`/sys/devices` are mounted, AppArmor is unconfined for the container and `JETSON_MODEL_NAME=JETSON_NANO` replaces
-the board detection. On `docker stop` the lights are switched off and the pin is released.
+The container gets GPIO access without privileged mode: Jetson.GPIO 2.0.21 uses sysfs, so `/sys/class/gpio` and the
+GPIO controller `/sys/devices/6000d000.gpio` are mounted, AppArmor is unconfined for the container and
+`JETSON_MODEL_NAME=JETSON_NANO` replaces the board detection. On `docker stop` the lights are switched off and the pin
+stays an output driven LOW (it is not released, so a relay without a pull-down cannot float on).
 
-If GPIO access still fails on your board, add `privileged: true` to the `lightcontrol` service as a fallback.
+If GPIO access fails, mount `/sys/devices:/sys/devices` instead of the controller directory; as a last resort add
+`privileged: true` to the `lightcontrol` service.

@@ -9,20 +9,23 @@ NA_GPIO = -1
 
 
 class GpioOutput:
-    """Callable switching `pin` HIGH (lights on) / LOW (off); release() switches off and frees the pin."""
+    """Callable switching `pin` HIGH (lights on) / LOW (off); release() switches the lights off for good."""
 
     def __init__(self, gpio, pin):
         self.gpio = gpio
         self.pin = pin
+        # The pin stays exported after a previous run (see release()); re-using it is expected.
+        gpio.setwarnings(False)
         gpio.setmode(gpio.BOARD)
-        gpio.setup(pin, gpio.OUT)
+        gpio.setup(pin, gpio.OUT, initial=gpio.LOW)
 
     def __call__(self, on):
         self.gpio.output(self.pin, self.gpio.HIGH if on else self.gpio.LOW)
 
     def release(self):
+        # Deliberately no GPIO.cleanup(): unexporting returns the pin to its special function (e.g. I2S/PWM),
+        # so nothing drives it LOW any more and a relay without a pull-down could switch the lights on.
         self.gpio.output(self.pin, self.gpio.LOW)
-        self.gpio.cleanup(self.pin)
 
 
 def gpioOutput(pin):
