@@ -75,3 +75,14 @@ def test_timer_stop_switches_off_and_joins():
 
 def test_timer_stop_before_start_is_noop():
     Timer(5, setLights=None, log=lambda _: None).stop()
+
+
+def test_gpio_output_release_switches_off_and_frees_pin():
+    gpio = mock.MagicMock()
+    with mock.patch.dict(sys.modules, {"Jetson": mock.MagicMock(GPIO=gpio), "Jetson.GPIO": gpio}):
+        output = gpioOutput(12)
+        output(True)
+        output.release()
+
+    assert gpio.output.call_args_list[-1] == mock.call(12, gpio.LOW)
+    gpio.cleanup.assert_called_once_with(12)

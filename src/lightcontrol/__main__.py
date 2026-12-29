@@ -1,3 +1,4 @@
+import signal
 import time
 from datetime import datetime
 
@@ -54,6 +55,11 @@ def wait_routine(nightTime):
     time.sleep(delay)
 
 
+def stopOnSigterm(signum, frame):
+    # docker stop sends SIGTERM; exiting this way runs main()'s finally block (lights off, GPIO released).
+    raise SystemExit(0)
+
+
 def closeSubscription(subscription):
     if subscription is not None:
         subscription.close()
@@ -61,7 +67,9 @@ def closeSubscription(subscription):
 
 
 def main():
-    timer = Timer(args.period, gpioOutput(args.control_pin), log=debug)
+    signal.signal(signal.SIGTERM, stopOnSigterm)
+    output = gpioOutput(args.control_pin)
+    timer = Timer(args.period, output, log=debug)
     redis = RedisClient(args.redis_server, session=args.session)
     nightTime = NightTime()
     subscription = None
@@ -97,6 +105,8 @@ def main():
         debug("Exiting...")
         closeSubscription(subscription)
         timer.stop()
+        if output is not None:
+            output.release()
 
 
 if __name__ == '__main__':
