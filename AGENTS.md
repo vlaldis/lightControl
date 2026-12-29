@@ -10,23 +10,24 @@ Light control using person/car detection. A security camera feeds frames to an o
 
 - Hardware: NVIDIA Jetson Nano dev kit, first generation, 4 GB.
 - JetPack / L4T: r32.6.1 (JetPack 4.6).
-- Base image: `nvcr.io/nvidia/l4t-tensorflow:r32.6.1-tf2.5-py3`.
+- Base image (objectdetector): `dustynv/jetson-inference:r32.6.1`. Inference runs on TensorRT through jetson-inference `detectNet` (`ssd-mobilenet-v2`, FP16); the camera stream is decoded in hardware by jetson-utils `videoSource`. TensorFlow is not used. On JetPack 4.6 the Python modules are `jetson.inference` / `jetson.utils`.
+- TensorRT engine: built on the first start of objectdetector (several minutes, no detections meanwhile) and cached in the compose volume `jetson-networks` (`/jetson-inference/data/networks`). After changing the model baked into the image, remove that volume (an existing volume hides the new image content). A TensorRT/JetPack upgrade rebuilds the engine automatically; the engine file name contains the TensorRT version.
 - OS: Ubuntu 18.04 base; Python 3.6 from the L4T image (`PYTHONPATH` references `python3.6`).
 - Deployment: docker-compose with the `nvidia` runtime, run on the Jetson. `deploy/docker-compose.yml` currently runs only `objectdetector` and `redis`; `lightcontrol` and `visualizer` have no compose service or Dockerfile yet.
 
 ## Languages and versions
 
-- Backend: Python 3.6. `numpy==1.19.2` is pinned; all new dependencies must support Python 3.6.
+- Backend: Python 3.6. `numpy==1.19.2` is pinned for development; the objectdetector image uses the numpy and OpenCV shipped with its base image. All new dependencies must support Python 3.6.
 - UI: none yet.
 - Redis 6.0.9 (`redis:6.0.9-alpine`) is used as the frame/message store.
 
 ## Repository layout
 
 - `src/core/`: shared code (video stream, Redis client, night-time detection, labels).
-- `src/objectdetector/`: person/car detection service. Its `Dockerfile` is the one used by docker-compose (build context `src/`).
+- `src/objectdetector/`: person/car detection service. Its `Dockerfile` is the one used by docker-compose (build context `src/`). `detections.py` holds the logic that does not need jetson-inference (detection conversion, source URI), so it is tested off-device; jetson modules are imported only at runtime.
 - `src/lightcontrol/`: light switching service.
 - `src/visualizer/`: debug viewer (OpenCV window) showing the latest frame from Redis, with detections drawn unless `--raw` is passed.
-- `deploy/`: `docker-compose.yml`, `.example.env` (copy to `.env`) and model files in `networks/`. `Dockerfile-base` and `Dockerfile-dev` are legacy and unused; they do not reflect the target environment.
+- `deploy/`: `docker-compose.yml` and `.example.env` (copy to `.env`). The detection model is baked into the objectdetector image; `deploy/networks/` is no longer used. `Dockerfile-base` and `Dockerfile-dev` are legacy and unused; they do not reflect the target environment.
 
 Code imports modules as `src.core...`, so run Python from the repository root (or set `PYTHONPATH` accordingly).
 
