@@ -53,3 +53,20 @@ new model: stop the service and run `docker volume rm deploy_jetson-networks`.
 
 The log prints average capture, inference and store times (and inference FPS) every 100 frames; with `-d` every frame
 is logged. Set `DELAY` to `0` to measure the maximum throughput.
+
+### Light control
+
+`src/lightcontrol` subscribes to `<session>:detections` and switches the lights on (GPIO pin HIGH) for `PERIOD` seconds
+when a person, car or bicycle is detected at night. Objects smaller than `MIN_AREA` of the image are ignored.
+
+It runs as the `lightcontrol` service in docker-compose. Set the pin in `deploy/.env`:
+
+```
+LIGHT_CONTROL_PIN=<board-pin>   # physical pin number on the 40-pin header (BOARD numbering)
+```
+
+The container gets GPIO access without privileged mode: Jetson.GPIO 2.0.21 uses sysfs, so `/sys/class/gpio` and
+`/sys/devices` are mounted, AppArmor is unconfined for the container and `JETSON_MODEL_NAME=JETSON_NANO` replaces
+the board detection. On `docker stop` the lights are switched off and the pin is released.
+
+If GPIO access still fails on your board, add `privileged: true` to the `lightcontrol` service as a fallback.
