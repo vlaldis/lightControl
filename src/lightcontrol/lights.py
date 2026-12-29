@@ -1,0 +1,68 @@
+"""Light switching: GPIO output and the timer that keeps the lights on.
+
+Importable without Jetson.GPIO; the GPIO module is imported only when a pin is used.
+"""
+import time
+from threading import Thread
+
+NA_GPIO = -1
+
+
+def gpioOutput(pin):
+    """Return a function switching `pin` HIGH (lights on) / LOW (off), or None if no pin is set."""
+    if pin <= NA_GPIO:
+        return None
+
+    import Jetson.GPIO as GPIO
+
+    GPIO.setmode(GPIO.BOARD)
+    GPIO.setup(pin, GPIO.OUT)
+
+    def setLights(on):
+        GPIO.output(pin, GPIO.HIGH if on else GPIO.LOW)
+
+    return setLights
+
+
+class Timer:
+    """Keeps the lights on for `defaultPeriodInSeconds`; start() while on extends the period.
+
+    `setLights(on)` drives the output; None means no output (only "Lights on!/off!" is logged).
+    """
+
+    def __init__(self, defaultPeriodInSeconds, setLights=None, log=print, tick=1.0):
+        self.defaultPeriod = defaultPeriodInSeconds
+        self.currentPeriod = self.defaultPeriod
+        self.setLights = setLights
+        self.log = log
+        self.tick = tick  # seconds per period unit
+        self.running = False
+        self.thread = None
+
+    def run(self):
+        self.log("Lights on!")
+        self.set_output(True)
+        while self.running and self.currentPeriod:
+            time.sleep(self.tick)
+            self.currentPeriod -= 1
+        self.set_output(False)
+        self.log("Lights off!")
+
+    def start(self):
+        self.running = True
+        self.currentPeriod = self.defaultPeriod
+
+        if self.thread is None or not self.thread.is_alive():
+            self.thread = Thread(target=self.run, args=())
+            self.thread.daemon = True
+            self.thread.start()
+
+    def stop(self):
+        self.running = False
+        self.currentPeriod = 0
+        if self.thread:
+            self.thread.join()
+
+    def set_output(self, on):
+        if self.setLights is not None:
+            self.setLights(on)
