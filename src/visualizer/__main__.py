@@ -107,7 +107,7 @@ def next_detection(redis):
 
 
 def main():
-    redis = RedisClient(args.redis_server)
+    redis = RedisClient(args.redis_server, session=args.session)
     debug("Successfully connected to Redis.")
 
     try:
