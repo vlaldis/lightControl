@@ -3,6 +3,9 @@ from threading import Thread
 
 import cv2
 
+from src.core.credentials import maskCredentials
+
+
 class VideoStream:
     max_empty_frames = 5
 
@@ -28,7 +31,7 @@ class VideoStream:
             print("Can not open stream")
             time.sleep(1)
         else:
-            print("Successfully connected to Stream '{}'.".format(self.stream))
+            print("Successfully connected to Stream '{}'.".format(maskCredentials(self.stream)))
             self.tick()
 
     def readStream(self):
@@ -49,7 +52,7 @@ class VideoStream:
                         self.tick() 
 
         except Exception as ex:
-            print("Error in video stream thread: {}".format(str(ex)))
+            print("Error in video stream thread: {}".format(maskCredentials(ex)))
 
     def read(self):
         return self.frame

@@ -8,6 +8,7 @@ from redis.exceptions import ConnectionError as RedisConnectionError
 from redis.exceptions import TimeoutError as RedisTimeoutError
 
 from src.lightcontrol.rules import DEFAULT_MIN_AREA, relevantObjects
+from src.core.credentials import maskArgs
 from src.core.redisclient import RedisClient
 from src.core.nighttime import NightTime
 from src.lightcontrol.lights import NA_GPIO, Timer, gpioOutput
@@ -34,7 +35,7 @@ parser.add_argument('-c', '--control-pin', metavar='N', type=int, default=NA_GPI
 
 args = parser.parse_args()
 print("Arguments:")
-print(args)
+print(maskArgs(args))
 
 # objects of interes
 OOI = ['person', 'car', 'bicycle']

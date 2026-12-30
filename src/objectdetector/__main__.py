@@ -4,6 +4,7 @@ import time
 import traceback
 from datetime import datetime
 
+from src.core.credentials import maskArgs, maskCredentials
 from src.core.nighttime import NightTime
 from src.core.redisclient import RedisClient
 from src.objectdetector.detections import (TimingStats, formatTimings,
@@ -80,7 +81,7 @@ class Camera:
         # argv[0] is the program name; jetson-utils parses options from argv[1:].
         self.source = self.utils.videoSource(self.uri, argv=["objectdetector"])
         self.failures = 0
-        print("Opened video source.", flush=True)
+        print("Opened video source {}.".format(maskCredentials(self.uri)), flush=True)
 
     def close(self):
         if self.source is None:
@@ -88,7 +89,7 @@ class Camera:
         try:
             self.source.Close()
         except Exception as e:
-            print("Error while closing video source: {}".format(e), flush=True)
+            print("Error while closing video source: {}".format(maskCredentials(e)), flush=True)
         self.source = None
 
     def capture(self):
@@ -97,7 +98,8 @@ class Camera:
             try:
                 self.open()
             except Exception as e:
-                print("Can not open video source: {}. Retrying in {} s.".format(e, RECONNECT_DELAY), flush=True)
+                print("Can not open video source: {}. Retrying in {} s.".format(
+                    maskCredentials(e), RECONNECT_DELAY), flush=True)
                 self.sleep(RECONNECT_DELAY)
                 return None
 
@@ -105,7 +107,7 @@ class Camera:
             # r32.6.1 raises on timeout, newer releases return None.
             image = self.source.Capture(format="rgb8", timeout=CAPTURE_TIMEOUT_MS)
         except Exception as e:
-            debug("Capture failed: {}".format(e))
+            debug("Capture failed: {}".format(maskCredentials(e)))
             image = None
 
         if image is not None:
@@ -227,7 +229,7 @@ def main(argv=None):
     args = parseArgs(argv)
     DEBUG = args.debug
     print("Arguments:")
-    print(args, flush=True)
+    print(maskArgs(args), flush=True)
 
     inference, utils = importJetson()
     camera = Camera(utils, sourceUri(args.input))
@@ -238,7 +240,8 @@ def main(argv=None):
         ObjectDetector(args, camera, detector, redis, NightTime()).run()
     except Exception:
         # Full traceback and a non-zero exit code, so failures (e.g. engine build) are visible and docker restarts us.
-        traceback.print_exc()
+        # Masked like every other log line: the exception text may contain the source URL.
+        print(maskCredentials(traceback.format_exc()), file=sys.stderr, flush=True)
         sys.stdout.flush()
         sys.exit(1)
     finally:

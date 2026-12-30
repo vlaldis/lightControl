@@ -321,3 +321,29 @@ def test_main_exits_non_zero_and_closes_camera_on_error():
 
     assert exit_info.value.code == 1
     camera.close.assert_called_once_with()
+
+
+def test_main_prints_arguments_without_password(capsys):
+    with mock.patch.object(od, "importJetson", return_value=(mock.Mock(), mock.Mock())), \
+            mock.patch.object(od, "Camera", return_value=mock.Mock()), \
+            mock.patch.object(od, "Detector", side_effect=RuntimeError("stop")):
+        with pytest.raises(SystemExit):
+            od.main(["-i", "rtsp://user:secret@192.0.2.10/1"])
+
+    out = capsys.readouterr().out
+    assert "secret" not in out
+    assert "input='rtsp://user:***@192.0.2.10/1'" in out
+
+
+def test_camera_masks_password_in_logs(capsys):
+    uri = "rtsp://user:secret@192.0.2.10/1"
+    error = Exception("failed to create decoder for {}".format(uri))
+    camera = od.Camera(FakeUtils([error, FakeSource([FakeImage()])]), uri, sleep=mock.Mock())
+
+    assert camera.capture() is None
+    assert camera.capture() is not None
+
+    out = capsys.readouterr().out
+    assert "secret" not in out
+    assert "failed to create decoder for rtsp://user:***@192.0.2.10/1" in out
+    assert "Opened video source rtsp://user:***@192.0.2.10/1." in out
