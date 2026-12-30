@@ -22,6 +22,11 @@ RUN mkdir -p /jetson-inference/data/networks && \
     tar -xzf SSD-Mobilenet-v2.tar.gz && \
     rm SSD-Mobilenet-v2.tar.gz
 
+# tzdata makes the TZ variable from docker-compose take effect (local log times, midnight cutoff).
+RUN apt-get update && \
+    DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends tzdata && \
+    rm -rf /var/lib/apt/lists/*
+
 RUN python3 -m pip install --upgrade pip
 
 RUN mkdir -p /data/src && \
