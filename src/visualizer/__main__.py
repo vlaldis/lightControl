@@ -31,7 +31,7 @@ lastDetection = {"id": None, "frame": None}
 
 def debug(text):
     if args.debug:
-        print("{}: {}".format(datetime.utcnow(), text))
+        print("{}: {}".format(datetime.now(), text))
 
 
 def next_frame(redis):

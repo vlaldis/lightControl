@@ -46,7 +46,7 @@ def hasRelevantObject(detections):
 
 def debug(text):
     if args.debug:
-        print("{}: {}".format(datetime.utcnow(), text))
+        print("{}: {}".format(datetime.now(), text))
 
 def wait_routine(nightTime):
     secondsTillNight = nightTime.secondsTillNight()
