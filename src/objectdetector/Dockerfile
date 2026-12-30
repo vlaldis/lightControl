@@ -38,6 +38,14 @@ RUN python3 -m pip install -r /data/src/objectdetector/requirements.txt
 ADD ./objectdetector /data/src/objectdetector
 ADD ./core /data/src/core
 
+# cv2 is imported after jetson-inference has loaded its libraries; on aarch64 the static TLS
+# space is then used up and "import cv2" fails with "libgomp.so.1: cannot allocate memory in
+# static TLS block". Preloading libgomp gives it its TLS block at process start. Set after the
+# build steps so they are not affected; it applies to every process in the container (harmless).
+# The check fails the build if the library moves, instead of the preload being silently ignored.
+RUN test -f /usr/lib/aarch64-linux-gnu/libgomp.so.1
+ENV LD_PRELOAD=/usr/lib/aarch64-linux-gnu/libgomp.so.1
+
 # Relative model paths ("networks/...") also resolve from here.
 WORKDIR /jetson-inference/data
 
