@@ -3,6 +3,9 @@ version: "3.8"
 x-common-env: &common_env
   SESSION: "default"
   REDIS_SERVER: "redis:6379"
+  # Time zone of the application containers (default: Slovakia). Log lines then show local
+  # time, and the night window ends at local midnight instead of 00:00 UTC. Redis stays on UTC.
+  TZ: "${TZ:-Europe/Bratislava}"
 
 services:
   objectdetector:
@@ -17,6 +20,11 @@ services:
       # Model and TensorRT engine cache. The first start builds the engine (several minutes);
       # later starts load it from this volume. Docker fills the new volume from the image.
       - jetson-networks:/jetson-inference/data/networks
+      # Host CUDA 10.2. The nvidia runtime normally mounts it (cuda.csv); this keeps it
+      # available if the runtime does not, e.g. with container-toolkit packages from a
+      # newer JetPack repo. Read-only, same host directory, so it does not conflict.
+      # It covers CUDA only: cuDNN and TensorRT still come from the runtime's csv files.
+      - /usr/local/cuda-10.2:/usr/local/cuda-10.2:ro
       # - ./video.mp4:/video.mp4
     environment:
       <<: *common_env

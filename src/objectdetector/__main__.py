@@ -48,7 +48,7 @@ DEBUG = False
 
 def debug(text):
     if DEBUG:
-        print("{}: {}".format(datetime.utcnow(), text), flush=True)
+        print("{}: {}".format(datetime.now(), text), flush=True)
 
 
 def importJetson():
