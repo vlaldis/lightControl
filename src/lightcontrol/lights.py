@@ -8,20 +8,34 @@ from threading import Thread
 NA_GPIO = -1
 
 
+class GpioOutput:
+    """Callable switching `pin` HIGH (lights on) / LOW (off); release() switches the lights off for good."""
+
+    def __init__(self, gpio, pin):
+        self.gpio = gpio
+        self.pin = pin
+        # The pin stays exported after a previous run (see release()); re-using it is expected.
+        gpio.setwarnings(False)
+        gpio.setmode(gpio.BOARD)
+        gpio.setup(pin, gpio.OUT, initial=gpio.LOW)
+
+    def __call__(self, on):
+        self.gpio.output(self.pin, self.gpio.HIGH if on else self.gpio.LOW)
+
+    def release(self):
+        # Deliberately no GPIO.cleanup(): unexporting returns the pin to its special function (e.g. I2S/PWM),
+        # so nothing drives it LOW any more and a relay without a pull-down could switch the lights on.
+        self.gpio.output(self.pin, self.gpio.LOW)
+
+
 def gpioOutput(pin):
-    """Return a function switching `pin` HIGH (lights on) / LOW (off), or None if no pin is set."""
+    """Return a GpioOutput for `pin`, or None if no pin is set."""
     if pin <= NA_GPIO:
         return None
 
     import Jetson.GPIO as GPIO
 
-    GPIO.setmode(GPIO.BOARD)
-    GPIO.setup(pin, GPIO.OUT)
-
-    def setLights(on):
-        GPIO.output(pin, GPIO.HIGH if on else GPIO.LOW)
-
-    return setLights
+    return GpioOutput(GPIO, pin)
 
 
 class Timer:

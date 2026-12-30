@@ -30,6 +30,34 @@ services:
         max-size: "1m"
         max-file: "1"
     restart: always
+  lightcontrol:
+    image: lightcontrol:latest
+    container_name: lightcontrol
+    build:
+      context: ../src
+      dockerfile: ./lightcontrol/Dockerfile
+    depends_on:
+      - redis
+    environment:
+      <<: *common_env
+      CONTROL_PIN: "${LIGHT_CONTROL_PIN:?LIGHT_CONTROL_PIN is not set, copy .example.env to .env}"
+      PERIOD: "${LIGHT_PERIOD:-5}"
+      MIN_AREA: "${LIGHT_MIN_AREA:-0.004}"
+      # Jetson.GPIO cannot read the board model from /proc/device-tree in a non-privileged container.
+      JETSON_MODEL_NAME: "JETSON_NANO"
+    # GPIO access without privileged mode: Jetson.GPIO 2.0.x drives pins through sysfs.
+    # 6000d000.gpio is the Jetson Nano GPIO controller; if access fails, mount /sys/devices:/sys/devices instead.
+    volumes:
+      - /sys/class/gpio:/sys/class/gpio
+      - /sys/devices/6000d000.gpio:/sys/devices/6000d000.gpio
+    security_opt:
+      # Docker's default AppArmor profile denies writes to /sys.
+      - apparmor:unconfined
+    logging:
+      options:
+        max-size: "1m"
+        max-file: "1"
+    restart: always
   redis:
     image: redis:6.0.9-alpine
     container_name: redis

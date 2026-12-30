@@ -1,6 +1,6 @@
-argparse
 redis<4.4
-suntime
+suntime==1.4.0
 numpy==1.19.2
-#Jetson.GPIO===2.0.4
--e git+https://github.com/Heerpa/jetson-gpio#egg=Jetson.GPIO
+# Upstream Jetson.GPIO 2.0.x: sysfs based, Python 3.6, JetPack 4.x.
+# In Docker set JETSON_MODEL_NAME=JETSON_NANO (see deploy/docker-compose.yml).
+Jetson.GPIO==2.0.21

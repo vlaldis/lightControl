@@ -26,7 +26,7 @@ def test_gpio_output_drives_given_pin():
         setLights(False)
 
     gpio.setmode.assert_called_once_with(gpio.BOARD)
-    gpio.setup.assert_called_once_with(12, gpio.OUT)
+    gpio.setup.assert_called_once_with(12, gpio.OUT, initial=gpio.LOW)
     assert gpio.output.call_args_list == [mock.call(12, gpio.HIGH), mock.call(12, gpio.LOW)]
 
 
@@ -75,3 +75,14 @@ def test_timer_stop_switches_off_and_joins():
 
 def test_timer_stop_before_start_is_noop():
     Timer(5, setLights=None, log=lambda _: None).stop()
+
+
+def test_gpio_output_release_switches_off_and_keeps_pin_driven_low():
+    gpio = mock.MagicMock()
+    with mock.patch.dict(sys.modules, {"Jetson": mock.MagicMock(GPIO=gpio), "Jetson.GPIO": gpio}):
+        output = gpioOutput(12)
+        output(True)
+        output.release()
+
+    assert gpio.output.call_args_list[-1] == mock.call(12, gpio.LOW)
+    gpio.cleanup.assert_not_called()  # unexporting would leave the relay input undriven
