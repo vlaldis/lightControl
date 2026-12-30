@@ -8,7 +8,7 @@ from redis.exceptions import ConnectionError as RedisConnectionError
 from redis.exceptions import TimeoutError as RedisTimeoutError
 
 from src.lightcontrol.rules import DEFAULT_MIN_AREA, relevantObjects
-from src.core.credentials import maskArgs
+from src.core.credentials import maskArgs, maskCredentials
 from src.core.redisclient import RedisClient
 from src.core.nighttime import NightTime
 from src.lightcontrol.lights import NA_GPIO, Timer, gpioOutput
@@ -91,7 +91,7 @@ def main():
                 # Blocks until a detection arrives (or 1 s passes, to re-check night time).
                 detections = subscription.next(timeout=1.0, maxAge=args.max_age)
             except (RedisConnectionError, RedisTimeoutError) as e:
-                print("Redis connection lost: {}. Reconnecting in {} s.".format(e, RECONNECT_DELAY))
+                print("Redis connection lost: {}. Reconnecting in {} s.".format(maskCredentials(e), RECONNECT_DELAY))
                 subscription = closeSubscription(subscription)
                 time.sleep(RECONNECT_DELAY)
                 continue
@@ -101,7 +101,7 @@ def main():
                 timer.start()
 
     except Exception as e:
-        print(str(e))
+        print(maskCredentials(e))
     finally:
         debug("Exiting...")
         closeSubscription(subscription)

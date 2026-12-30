@@ -44,8 +44,9 @@ def parseArgs(argv=None):
     parser.add_argument("-t", "--threshold", type=float, default=0.5, help="Minimum detection threshold to use")
     parser.add_argument("-f", "--run-at-day", action='store_true', help="Run during day, not only at night")
     parser.add_argument("--jetson-log-level", choices=JETSON_LOG_LEVELS, default=DEFAULT_JETSON_LOG_LEVEL,
-                        help="Log level of jetson-utils (videoSource). 'info' and above print the source URI"
-                        " including the password; error messages may contain it too."
+                        type=str.lower,
+                        help="Log level of jetson-utils (videoSource). 'success' and more verbose levels print"
+                        " the source URI including the password; error messages may contain it too."
                         " Default '{}'.".format(DEFAULT_JETSON_LOG_LEVEL))
     return parser.parse_args(argv)
 

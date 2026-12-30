@@ -363,3 +363,20 @@ def test_jetson_log_level_option():
     assert od.parseArgs(["--jetson-log-level", "info"]).jetson_log_level == "info"
     with pytest.raises(SystemExit):
         od.parseArgs(["--jetson-log-level", "loud"])
+
+
+def test_main_masks_password_in_traceback(capsys):
+    uri = "rtsp://user:secret@192.0.2.10/1"
+    with mock.patch.object(od, "importJetson", return_value=(mock.Mock(), mock.Mock())), \
+            mock.patch.object(od, "Camera", return_value=mock.Mock()), \
+            mock.patch.object(od, "Detector", side_effect=RuntimeError("cannot use " + uri)):
+        with pytest.raises(SystemExit):
+            od.main(["-i", uri])
+
+    captured = capsys.readouterr()
+    assert "secret" not in captured.out + captured.err
+    assert "RuntimeError: cannot use rtsp://user:***@192.0.2.10/1" in captured.err
+
+
+def test_jetson_log_level_is_case_insensitive():
+    assert od.parseArgs(["--jetson-log-level", "WARNING"]).jetson_log_level == "warning"

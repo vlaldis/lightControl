@@ -50,5 +50,5 @@ Note: the env var `THREASHOLD` is misspelled but used consistently in `src/objec
 ## Security
 
 - Never commit credentials. Secrets (e.g. the camera URL in `CAMERA_SOURCE`) belong in the untracked `deploy/.env`; document new variables with placeholder values in `deploy/.example.env`.
-- Never log credentials. Pass anything that may contain a URL (arguments, source URI, exception texts) through `src.core.credentials.maskCredentials` / `maskArgs` before printing. jetson-utils logs the source URI itself: objectdetector passes `--log-level` (`JETSON_LOG_LEVEL`, default `warning`) to videoSource to hide its info-level dumps, but its error messages may still contain the URL.
+- Never log credentials. Pass anything that may contain a URL (arguments, source URI, exception texts) through `src.core.credentials.maskCredentials` / `maskArgs` before printing. jetson-utils logs the source URI itself: objectdetector passes `--log-level` (`JETSON_LOG_LEVEL`, default `warning`) to videoSource to hide its success/info-level messages with the URI, but its error messages may still contain the URL.
 - Until PR #2 is merged, `deploy/docker-compose.yml` on `main` still contains a plaintext camera URL with credentials. Do not copy it into new files or commits.

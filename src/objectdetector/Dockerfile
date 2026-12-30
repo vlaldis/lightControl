@@ -7,7 +7,7 @@ ENV DELAY=1.0
 ENV REDIS_SERVER=redis:6379
 ENV SESSION=default
 ENV THREASHOLD=0.5
-# jetson-utils log level; info and above print the camera URL with its password.
+# jetson-utils log level; success and more verbose levels print the camera URL with its password.
 ENV JETSON_LOG_LEVEL=warning
 ENV PYTHONPATH="/data:/usr/lib/python3.6/dist-packages/"
 

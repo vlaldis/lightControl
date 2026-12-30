@@ -19,8 +19,8 @@ def sourceUri(source):
 
 # Log levels of jetson-utils (--log-level), from quietest to most verbose.
 JETSON_LOG_LEVELS = ("silent", "error", "warning", "success", "info", "verbose", "debug")
-# 'warning' hides the info-level messages in which jetson-utils prints the source URI
-# (videoOptions dump, GStreamer pipeline). Errors may still contain it.
+# 'warning' hides the success/info-level messages in which jetson-utils prints the source URI
+# ("created ... from <uri>", videoOptions dump, GStreamer pipeline). Errors may still contain it.
 DEFAULT_JETSON_LOG_LEVEL = "warning"
 
 

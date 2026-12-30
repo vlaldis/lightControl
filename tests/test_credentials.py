@@ -43,6 +43,18 @@ def test_mask_credentials_in_log_line():
                       " also 'http://a:***@192.0.2.11/x'")
 
 
+@pytest.mark.parametrize("text", [
+    'x "rtsp://user:it\'s@192.0.2.10/1"',
+    '(rtsp://user:p"x@192.0.2.10/1)',
+    "Namespace(debug=True, input='rtsp://user:secret@192.0.2.10/1', session='default')",
+])
+def test_mask_credentials_with_quotes_around_or_in_password(text):
+    masked = maskCredentials(text)
+
+    assert "user:***@192.0.2.10/1" in masked
+    assert "it's" not in masked and 'p"x' not in masked and "secret" not in masked
+
+
 def test_mask_credentials_accepts_non_strings():
     assert maskCredentials(ValueError("rtsp://user:secret@192.0.2.10/1")) == "rtsp://user:***@192.0.2.10/1"
     assert maskCredentials(0) == "0"

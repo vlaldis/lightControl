@@ -4,7 +4,7 @@ import cv2
 import argparse
 import numpy as np
 
-from src.core.credentials import maskArgs
+from src.core.credentials import maskArgs, maskCredentials
 from src.core.redisclient import RedisClient
 
 parser = argparse.ArgumentParser(description="Visualize data from redis.")
@@ -126,7 +126,7 @@ def main():
                 cv2.destroyAllWindows()
                 break
     except Exception as e:
-        print(str(e))
+        print(maskCredentials(e))
     finally:
         debug("Exiting...")
 
