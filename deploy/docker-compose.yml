@@ -3,6 +3,8 @@ version: "3.8"
 x-common-env: &common_env
   SESSION: "default"
   REDIS_SERVER: "redis:6379"
+  # Local time for log timestamps and the night-time cutoff (default: Slovakia).
+  TZ: "${TZ:-Europe/Bratislava}"
 
 services:
   objectdetector:
