@@ -7,8 +7,10 @@ from datetime import datetime
 from src.core.credentials import maskArgs, maskCredentials
 from src.core.nighttime import NightTime
 from src.core.redisclient import RedisClient
-from src.objectdetector.detections import (TimingStats, formatTimings,
-                                           sourceUri, toDetectionDict)
+from src.objectdetector.detections import (DEFAULT_JETSON_LOG_LEVEL,
+                                           JETSON_LOG_LEVELS, TimingStats,
+                                           formatTimings, sourceUri,
+                                           toDetectionDict, videoSourceArgv)
 
 hour = 3600  # seconds
 
@@ -41,6 +43,10 @@ def parseArgs(argv=None):
     parser.add_argument('-d', '--debug', action='store_true', help="Write debug messages to console.")
     parser.add_argument("-t", "--threshold", type=float, default=0.5, help="Minimum detection threshold to use")
     parser.add_argument("-f", "--run-at-day", action='store_true', help="Run during day, not only at night")
+    parser.add_argument("--jetson-log-level", choices=JETSON_LOG_LEVELS, default=DEFAULT_JETSON_LOG_LEVEL,
+                        help="Log level of jetson-utils (videoSource). 'info' and above print the source URI"
+                        " including the password; error messages may contain it too."
+                        " Default '{}'.".format(DEFAULT_JETSON_LOG_LEVEL))
     return parser.parse_args(argv)
 
 
@@ -70,16 +76,18 @@ def importJetson():
 class Camera:
     """jetson-utils videoSource (hardware decoding) that reconnects when the stream fails."""
 
-    def __init__(self, utils, uri, sleep=time.sleep):
+    def __init__(self, utils, uri, logLevel=DEFAULT_JETSON_LOG_LEVEL, sleep=time.sleep):
         self.utils = utils
         self.uri = uri
+        self.argv = videoSourceArgv(logLevel)
         self.sleep = sleep
         self.source = None
         self.failures = 0
 
     def open(self):
-        # argv[0] is the program name; jetson-utils parses options from argv[1:].
-        self.source = self.utils.videoSource(self.uri, argv=["objectdetector"])
+        # jetson-utils parses options (--log-level) from argv[1:]. The log level is global in
+        # jetson-utils, so it also applies to detectNet messages logged after the first open.
+        self.source = self.utils.videoSource(self.uri, argv=self.argv)
         self.failures = 0
         print("Opened video source {}.".format(maskCredentials(self.uri)), flush=True)
 
@@ -232,7 +240,7 @@ def main(argv=None):
     print(maskArgs(args), flush=True)
 
     inference, utils = importJetson()
-    camera = Camera(utils, sourceUri(args.input))
+    camera = Camera(utils, sourceUri(args.input), logLevel=args.jetson_log_level)
     try:
         detector = Detector(inference, utils, args.threshold)
         redis = RedisClient(args.redis_server, session=args.session)

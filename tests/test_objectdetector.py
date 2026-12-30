@@ -227,7 +227,7 @@ def test_camera_passes_uri_and_capture_options():
 
     camera.capture()
 
-    assert utils.opened == [("/dev/video0", ["objectdetector"])]
+    assert utils.opened == [("/dev/video0", ["objectdetector", "--log-level=warning"])]
     assert source.captureArgs == ("rgb8", od.CAPTURE_TIMEOUT_MS)
 
 
@@ -347,3 +347,19 @@ def test_camera_masks_password_in_logs(capsys):
     assert "secret" not in out
     assert "failed to create decoder for rtsp://user:***@192.0.2.10/1" in out
     assert "Opened video source rtsp://user:***@192.0.2.10/1." in out
+
+
+def test_camera_passes_jetson_log_level():
+    utils = FakeUtils([FakeSource([FakeImage()])])
+    camera = od.Camera(utils, "/video.mp4", logLevel="error", sleep=mock.Mock())
+
+    camera.capture()
+
+    assert utils.opened == [("/video.mp4", ["objectdetector", "--log-level=error"])]
+
+
+def test_jetson_log_level_option():
+    assert od.parseArgs([]).jetson_log_level == "warning"
+    assert od.parseArgs(["--jetson-log-level", "info"]).jetson_log_level == "info"
+    with pytest.raises(SystemExit):
+        od.parseArgs(["--jetson-log-level", "loud"])
