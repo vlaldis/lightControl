@@ -46,6 +46,7 @@ Note: the env var `THREASHOLD` is misspelled but used consistently in `src/objec
    - Lint: `flake8` pinned to `flake8<6` (last line supporting Python 3.6). Run: `python -m flake8 src`.
 8. **Push and open PR.** Push the branch and create a pull request linked to the issue (`Closes #<issue-id>` in the PR body).
 9. **Never merge the PR without the user's explicit approval.** The user validates each PR.
+10. **Clean up after merge.** Once the PR is merged to `main`, remove the task's worktree (`git worktree remove <path>`) and delete its branch locally and on the remote, without asking. If the worktree has uncommitted changes, ask first. Then fast-forward the local `main` checkout (`git pull --ff-only`).
 
 ## Security
 
