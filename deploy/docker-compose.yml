@@ -31,6 +31,10 @@ services:
       SOURCE: "${CAMERA_SOURCE:?CAMERA_SOURCE is not set, copy .example.env to .env}"
       THREASHOLD: 0.4
       DELAY: 2.5
+      # jetson-utils log level (silent|error|warning|success|info|verbose|debug). 'success' and
+      # more verbose levels print the camera URL including the password; error messages can still
+      # contain it.
+      JETSON_LOG_LEVEL: "${JETSON_LOG_LEVEL:-warning}"
       NVIDIA_VISIBLE_DEVICES: "all"
     runtime: nvidia
     logging:

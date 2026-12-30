@@ -2,9 +2,10 @@ from collections import namedtuple
 
 import pytest
 
-from src.objectdetector.detections import (TimingStats, formatTimings,
-                                           normalizeBox, sourceUri,
-                                           toDetectionDict)
+from src.objectdetector.detections import (JETSON_LOG_LEVELS, TimingStats,
+                                           formatTimings, normalizeBox,
+                                           sourceUri, toDetectionDict,
+                                           videoSourceArgv)
 
 # Same attribute names as jetson.inference.detectNet.Detection.
 Detection = namedtuple("Detection", "ClassID Confidence Left Top Right Bottom")
@@ -98,3 +99,17 @@ def test_timing_stats_averages_over_window():
 
 def test_format_timings_adds_inference_fps():
     assert formatTimings({"inference": 50.0, "capture": 2.0}) == "capture 2.0 ms, inference 50.0 ms (20.0 FPS)"
+
+
+def test_video_source_argv_default_hides_info_logs():
+    assert videoSourceArgv() == ["objectdetector", "--log-level=warning"]
+
+
+@pytest.mark.parametrize("level", JETSON_LOG_LEVELS)
+def test_video_source_argv_levels(level):
+    assert videoSourceArgv(level)[1] == "--log-level=" + level
+
+
+def test_video_source_argv_rejects_unknown_level():
+    with pytest.raises(ValueError):
+        videoSourceArgv("loud")

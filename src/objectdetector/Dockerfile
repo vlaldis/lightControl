@@ -7,6 +7,8 @@ ENV DELAY=1.0
 ENV REDIS_SERVER=redis:6379
 ENV SESSION=default
 ENV THREASHOLD=0.5
+# jetson-utils log level; success and more verbose levels print the camera URL with its password.
+ENV JETSON_LOG_LEVEL=warning
 ENV PYTHONPATH="/data:/usr/lib/python3.6/dist-packages/"
 
 # The base image contains no models. Bake SSD-Mobilenet-v2 (COCO, UFF) into the directory
@@ -49,4 +51,4 @@ ENV LD_PRELOAD=/usr/lib/aarch64-linux-gnu/libgomp.so.1
 # Relative model paths ("networks/...") also resolve from here.
 WORKDIR /jetson-inference/data
 
-ENTRYPOINT exec python3 /data/src/objectdetector/__main__.py -i "${SOURCE}" -t ${THREASHOLD} -r ${REDIS_SERVER} -s ${SESSION} -d --delay ${DELAY}
+ENTRYPOINT exec python3 /data/src/objectdetector/__main__.py -i "${SOURCE}" -t ${THREASHOLD} -r ${REDIS_SERVER} -s ${SESSION} -d --delay ${DELAY} --jetson-log-level "${JETSON_LOG_LEVEL}"

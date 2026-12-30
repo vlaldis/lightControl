@@ -17,6 +17,21 @@ def sourceUri(source):
     return source
 
 
+# Log levels of jetson-utils (--log-level), from quietest to most verbose.
+JETSON_LOG_LEVELS = ("silent", "error", "warning", "success", "info", "verbose", "debug")
+# 'warning' hides the success/info-level messages in which jetson-utils prints the source URI
+# ("created ... from <uri>", videoOptions dump, GStreamer pipeline). Errors may still contain it.
+DEFAULT_JETSON_LOG_LEVEL = "warning"
+
+
+def videoSourceArgv(logLevel=DEFAULT_JETSON_LOG_LEVEL):
+    """Return the argv for jetson-utils videoSource; argv[0] is the program name."""
+    if logLevel not in JETSON_LOG_LEVELS:
+        raise ValueError("Unknown jetson-utils log level {!r}, expected one of {}.".format(
+            logLevel, ", ".join(JETSON_LOG_LEVELS)))
+    return ["objectdetector", "--log-level={}".format(logLevel)]
+
+
 def clamp(value, low=0.0, high=1.0):
     return max(low, min(high, value))
 

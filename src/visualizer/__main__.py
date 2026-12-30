@@ -4,6 +4,7 @@ import cv2
 import argparse
 import numpy as np
 
+from src.core.credentials import maskArgs, maskCredentials
 from src.core.redisclient import RedisClient
 
 parser = argparse.ArgumentParser(description="Visualize data from redis.")
@@ -18,7 +19,7 @@ parser.add_argument('--raw', action='store_true', help="Show clean frames withou
 
 args = parser.parse_args()
 print("Arguments:")
-print(args)
+print(maskArgs(args))
 
 font = cv2.FONT_HERSHEY_SIMPLEX
 green = (0, 125, 0)
@@ -125,7 +126,7 @@ def main():
                 cv2.destroyAllWindows()
                 break
     except Exception as e:
-        print(str(e))
+        print(maskCredentials(e))
     finally:
         debug("Exiting...")
 
